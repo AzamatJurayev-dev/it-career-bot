@@ -4,6 +4,13 @@ import { handleStart } from './handlers/start.js'
 import { applyAnswer, handleQuiz, startQuizSession } from './handlers/quiz.js'
 import { handleResult } from './handlers/result.js'
 import { handleReminderOff, handleReminderOn } from './handlers/reminder.js'
+import {
+    handleSupport,
+    handleSupportCommunity,
+    handleSupportFaq,
+    handleSupportMenu,
+    handleSupportMentor
+} from './handlers/support.js'
 
 const bot = new Bot(process.env.BOT_TOKEN)
 
@@ -16,12 +23,14 @@ bot.use(session({
 bot.command('start', handleStart)
 bot.command('remind', handleReminderOn)
 bot.command('remind_off', handleReminderOff)
+bot.command('support', handleSupport)
 bot.command('help', async (ctx) => {
     await ctx.reply(
         `Buyruqlar:\n` +
         `/start - test va kursni boshlash\n` +
         `/remind - kundalik eslatmani yoqish\n` +
         `/remind_off - eslatmani o'chirish\n` +
+        `/support - yordam markazi\n` +
         `/help - yordam`
     )
 })
@@ -53,6 +62,11 @@ bot.callbackQuery(/^answer_(\d+)$/, async (ctx) => {
         await handleQuiz(ctx)
     }
 })
+
+bot.callbackQuery('support_faq', handleSupportFaq)
+bot.callbackQuery('support_mentor', handleSupportMentor)
+bot.callbackQuery('support_community', handleSupportCommunity)
+bot.callbackQuery('support_menu', handleSupportMenu)
 
 bot.start()
 console.log('Bot ishga tushdi')

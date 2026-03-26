@@ -31,7 +31,8 @@ export async function handleStart(ctx) {
             reply_markup: {
                 inline_keyboard: [
                     [{ text: 'Testni boshlash', callback_data: 'start_quiz' }],
-                    [{ text: 'Mini-appni ochish', web_app: { url: miniAppUrl } }]
+                    [{ text: 'Mini-appni ochish', web_app: { url: miniAppUrl } }],
+                    [{ text: 'Yordam va mentor', callback_data: 'support_menu' }]
                 ]
             }
         }
