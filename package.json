@@ -6,7 +6,14 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "worker:reminders": "node src/workers/reminderWorker.js",
+    "worker:reminders:once": "set REMINDER_RUN_ONCE=true&& node src/workers/reminderWorker.js",
+    "pm2:start": "pm2 start ecosystem.config.cjs",
+    "pm2:restart": "pm2 restart ecosystem.config.cjs",
+    "pm2:stop": "pm2 stop ecosystem.config.cjs",
+    "pm2:delete": "pm2 delete ecosystem.config.cjs",
+    "pm2:logs": "pm2 logs"
   },
   "keywords": [],
   "author": "",
