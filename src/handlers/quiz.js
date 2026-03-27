@@ -1,4 +1,4 @@
-import { loadOnboardingQuestions } from '../data/onboarding.js'
+﻿import { loadOnboardingQuestions } from '../data/onboarding.js'
 
 function getSessionQuestions(session) {
     return Array.isArray(session.questions) ? session.questions : []
@@ -28,20 +28,28 @@ export async function handleQuiz(ctx) {
     const left = Math.max(total - doneCount, 0)
     const blocks = 10
     const filled = Math.round((percent / 100) * blocks)
-    const bar = `${'█'.repeat(filled)}${'░'.repeat(blocks - filled)}`
+    const bar = `${'#'.repeat(filled)}${'-'.repeat(blocks - filled)}`
+    const encouragement =
+        percent >= 80
+            ? "Zo'r, yakuniga juda yaqin qoldingiz."
+            : percent >= 50
+                ? "Ajoyib, yarmidan o'tdingiz."
+                : 'Boshlanishi yaxshi, davom etamiz.'
 
     await ctx.reply(
         `Savol ${index + 1}/${questions.length}\n` +
         `${bar} ${percent}%\n` +
         `Qolgan taxminiy vaqt: ~${Math.max(left * 20, 20)} soniya\n\n` +
+        `${encouragement}\n\n` +
         `${q.text}`,
         {
-        reply_markup: {
-            inline_keyboard: q.options.map((opt, i) => ([
-                { text: opt.text, callback_data: `answer_${i}` }
-            ]))
+            reply_markup: {
+                inline_keyboard: q.options.map((opt, i) => ([
+                    { text: opt.text, callback_data: `answer_${i}` }
+                ]))
+            }
         }
-    })
+    )
 }
 
 export function applyAnswer(session, answerIndex) {
@@ -52,7 +60,6 @@ export function applyAnswer(session, answerIndex) {
     const opt = q.options[answerIndex]
     if (!opt) return
 
-    // Ballarni yig'ish
     if (!session.scores) session.scores = {}
     for (const [key, val] of Object.entries(opt.scores ?? {})) {
         session.scores[key] = (session.scores[key] ?? 0) + val

@@ -1,41 +1,51 @@
-import 'dotenv/config'
+﻿import 'dotenv/config'
 import { Bot, session } from 'grammy'
 import { handleStart } from './handlers/start.js'
 import { applyAnswer, handleQuiz, startQuizSession } from './handlers/quiz.js'
 import { handleResult } from './handlers/result.js'
-import { handleReminderOff, handleReminderOn } from './handlers/reminder.js'
+import { handleReminderOff, handleReminderOn, handleReminderTime } from './handlers/reminder.js'
 import {
+    cancelSupportFlow,
     handleSupport,
     handleSupportCommunity,
     handleSupportFaq,
     handleSupportMenu,
-    handleSupportMentor
+    handleSupportMentor,
+    handleSupportSendQuestion,
+    handleSupportText
 } from './handlers/support.js'
 
 const bot = new Bot(process.env.BOT_TOKEN)
 
-// Session boshlang'ich holati
 bot.use(session({
-    initial: () => ({ questionIndex: 0, scores: {}, questions: [] })
+    initial: () => ({
+        questionIndex: 0,
+        scores: {},
+        questions: [],
+        awaitingSupportMessage: false
+    })
 }))
 
-// /start komandasi
 bot.command('start', handleStart)
 bot.command('remind', handleReminderOn)
 bot.command('remind_off', handleReminderOff)
 bot.command('support', handleSupport)
+bot.command('cancel', cancelSupportFlow)
+bot.hears(/^\/remind_time\s+(\d{1,2})$/, handleReminderTime)
+
 bot.command('help', async (ctx) => {
     await ctx.reply(
         `Buyruqlar:\n` +
         `/start - test va kursni boshlash\n` +
         `/remind - kundalik eslatmani yoqish\n` +
         `/remind_off - eslatmani o'chirish\n` +
+        `/remind_time 19 - eslatma soatini belgilash\n` +
         `/support - yordam markazi\n` +
+        `/cancel - support yuborishni bekor qilish\n` +
         `/help - yordam`
     )
 })
 
-// Quiz boshlash
 bot.callbackQuery('start_quiz', async (ctx) => {
     await ctx.answerCallbackQuery()
 
@@ -48,7 +58,6 @@ bot.callbackQuery('start_quiz', async (ctx) => {
     }
 })
 
-// Javob tanlash
 bot.callbackQuery(/^answer_(\d+)$/, async (ctx) => {
     await ctx.answerCallbackQuery()
     const answerIndex = parseInt(ctx.match[1], 10)
@@ -67,6 +76,14 @@ bot.callbackQuery('support_faq', handleSupportFaq)
 bot.callbackQuery('support_mentor', handleSupportMentor)
 bot.callbackQuery('support_community', handleSupportCommunity)
 bot.callbackQuery('support_menu', handleSupportMenu)
+bot.callbackQuery('support_send_question', handleSupportSendQuestion)
+
+bot.on('message:text', async (ctx, next) => {
+    const handled = await handleSupportText(ctx)
+    if (!handled) {
+        await next()
+    }
+})
 
 bot.start()
 console.log('Bot ishga tushdi')

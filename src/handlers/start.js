@@ -20,11 +20,11 @@ export async function handleStart(ctx) {
     const miniAppUrl = buildMiniAppUrl()
 
     await ctx.reply(
-        `Assalomu alaykum, ${fullName}!\n\n` +
-        `Siz uchun IT yonalishni aniqlab beraman.\n\n` +
+        `Assalomu alaykum, ${fullName}.\n\n` +
+        `Siz uchun eng mos IT yo'nalishni aniqlab beraman.\n\n` +
         `Jarayon:\n` +
-        `1) 7 ta qisqa savol (2-3 daqiqa)\n` +
-        `2) Mos yonalish + qisqa izoh\n` +
+        `1) 10 ta qisqa savol (3-4 daqiqa)\n` +
+        `2) Mos yo'nalish + qisqa izoh\n` +
         `3) Shaxsiy kurs va progress paneli\n\n` +
         `Boshlashga tayyormisiz?`,
         {

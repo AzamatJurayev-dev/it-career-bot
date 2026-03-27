@@ -1,4 +1,4 @@
-import { supabase } from '../supabase.js'
+﻿import { supabase } from '../supabase.js'
 
 async function ensureUser(telegramId, fullName) {
     const { data } = await supabase
@@ -8,6 +8,19 @@ async function ensureUser(telegramId, fullName) {
         .single()
 
     return data?.id ?? null
+}
+
+async function upsertReminderPreference(userId, payload) {
+    await supabase
+        .from('reminder_preferences')
+        .upsert(
+            {
+                user_id: userId,
+                updated_at: new Date().toISOString(),
+                ...payload
+            },
+            { onConflict: 'user_id' }
+        )
 }
 
 export async function handleReminderOn(ctx) {
@@ -20,20 +33,17 @@ export async function handleReminderOn(ctx) {
         return
     }
 
-    await supabase
-        .from('reminder_preferences')
-        .upsert(
-            {
-                user_id: userId,
-                enabled: true,
-                reminder_hour: 20,
-                timezone: 'Asia/Tashkent',
-                updated_at: new Date().toISOString()
-            },
-            { onConflict: 'user_id' }
-        )
+    await upsertReminderPreference(userId, {
+        enabled: true,
+        reminder_hour: 20,
+        timezone: 'Asia/Tashkent'
+    })
 
-    await ctx.reply("Eslatma yoqildi. Har kuni soat 20:00 da dars eslatmasi yuboriladi.")
+    await ctx.reply(
+        `Eslatma yoqildi.\n` +
+        `Har kuni soat 20:00 da dars eslatmasi yuboriladi.\n` +
+        `Soatni o'zgartirish: /remind_time 19`
+    )
 }
 
 export async function handleReminderOff(ctx) {
@@ -49,17 +59,37 @@ export async function handleReminderOff(ctx) {
         return
     }
 
-    await supabase
-        .from('reminder_preferences')
-        .upsert(
-            {
-                user_id: user.id,
-                enabled: false,
-                updated_at: new Date().toISOString()
-            },
-            { onConflict: 'user_id' }
-        )
+    await upsertReminderPreference(user.id, { enabled: false })
 
-    await ctx.reply("Eslatma o'chirildi.")
+    await ctx.reply("Eslatma o'chirildi. Qayta yoqish: /remind")
 }
 
+export async function handleReminderTime(ctx) {
+    const telegramId = ctx.from.id
+    const { data: user } = await supabase
+        .from('users')
+        .select('id')
+        .eq('telegram_id', telegramId)
+        .maybeSingle()
+
+    if (!user?.id) {
+        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        return
+    }
+
+    const raw = ctx.match?.[1]
+    const hour = Number.parseInt(raw, 10)
+
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+        await ctx.reply("To'g'ri format: /remind_time 0..23 (masalan: /remind_time 19)")
+        return
+    }
+
+    await upsertReminderPreference(user.id, {
+        enabled: true,
+        reminder_hour: hour,
+        timezone: 'Asia/Tashkent'
+    })
+
+    await ctx.reply(`Yangi eslatma vaqti saqlandi: har kuni ${String(hour).padStart(2, '0')}:00`)
+}

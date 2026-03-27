@@ -11,6 +11,38 @@ async function getDirectionLabel(directionKey) {
     return data?.title ?? data?.name ?? directionKey
 }
 
+async function updateUserRecommendation(telegramId, result) {
+    const basePayload = {
+        recommended_direction: result.key,
+        quiz_score: result.topScore,
+        onboarding_completed_at: new Date().toISOString()
+    }
+
+    const { error: baseError } = await supabase
+        .from('users')
+        .update(basePayload)
+        .eq('telegram_id', telegramId)
+
+    if (baseError) {
+        throw new Error(`User update failed: ${baseError.message}`)
+    }
+
+    const advancedPayload = {
+        second_direction: result.secondKey,
+        recommendation_confidence: result.confidence,
+        recommendation_breakdown: result.scores ?? {}
+    }
+
+    const { error: advancedError } = await supabase
+        .from('users')
+        .update(advancedPayload)
+        .eq('telegram_id', telegramId)
+
+    if (advancedError) {
+        console.warn(`Recommendation meta skipped: ${advancedError.message}`)
+    }
+}
+
 function getStrengths(sortedScores = []) {
     return sortedScores
         .slice(0, 3)
@@ -20,14 +52,14 @@ function getStrengths(sortedScores = []) {
 
 function getRecommendationText(result) {
     if (result.confidence >= 40) {
-        return "Sizning javoblaringiz juda aniq moslik korsatdi."
+        return "Javoblaringiz aniq moslik ko'rsatdi."
     }
 
     if (result.confidence >= 20) {
-        return "Moslik yaxshi, lekin 2-yonalish ham sizga yaqin."
+        return "Moslik yaxshi, ikkinchi yo'nalish ham sizga yaqin."
     }
 
-    return "Sizda bir nechta yonalish yaqin chiqdi, kurslardan boshlab sinab koring."
+    return "Sizga bir nechta yo'nalish yaqin chiqdi. Kursni boshlab, amalda sinab ko'ring."
 }
 
 function buildMiniAppUrl() {
@@ -43,26 +75,22 @@ export async function handleResult(ctx) {
     const result = calcResult(session.scores)
     const telegramId = ctx.from.id
 
-    await supabase
-        .from('users')
-        .update({
-            recommended_direction: result.key,
-            quiz_score: result.topScore
-        })
-        .eq('telegram_id', telegramId)
+    await updateUserRecommendation(telegramId, result)
 
     const directionLabel = await getDirectionLabel(result.key)
+    const secondDirectionLabel = result.secondKey ? await getDirectionLabel(result.secondKey) : null
     const strengths = getStrengths(result.sorted)
     const recommendationText = getRecommendationText(result)
     const miniAppUrl = buildMiniAppUrl()
 
     await ctx.reply(
-        `Natija tayyor!\n\n` +
-        `Sizga eng mos yonalish:\n` +
+        `Natija tayyor.\n\n` +
+        `Sizga eng mos yo'nalish:\n` +
         `*${directionLabel}*\n\n` +
+        `${secondDirectionLabel ? `Yaqin ikkinchi yo'nalish: *${secondDirectionLabel}*\n\n` : ''}` +
         `${recommendationText}\n\n` +
         `Kuchli mosliklar:\n${strengths}\n\n` +
-        `Endi kursga otib, 1-darsdan boshlang.\n` +
+        `Endi kursga o'tib, 1-darsdan boshlang.\n` +
         `Kundalik eslatma uchun: /remind`,
         {
             parse_mode: 'Markdown',

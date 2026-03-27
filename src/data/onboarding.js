@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js'
+import { questions as fallbackQuestions } from '../questions.js'
 
 function normalizeOption(option) {
     if (!option || typeof option !== 'object') return null
@@ -34,14 +35,15 @@ export async function loadOnboardingQuestions() {
         .order('order_num', { ascending: true })
 
     if (error) {
-        throw new Error(`Onboarding questions load failed: ${error.message}`)
+        console.warn(`Onboarding questions load failed, fallback used: ${error.message}`)
+        return fallbackQuestions
     }
 
     const questions = (data ?? []).map(normalizeQuestion).filter(Boolean)
     if (!questions.length) {
-        throw new Error('Onboarding questions are empty or invalid in database')
+        console.warn('Onboarding questions are empty/invalid in DB, fallback used')
+        return fallbackQuestions
     }
 
     return questions
 }
-
