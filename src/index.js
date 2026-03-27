@@ -85,5 +85,22 @@ bot.on('message:text', async (ctx, next) => {
     }
 })
 
-bot.start()
-console.log('Bot ishga tushdi')
+bot.catch((err) => {
+    console.error('Bot update xatosi:', err?.error ?? err)
+})
+
+async function startBot() {
+    try {
+        await bot.api.deleteWebhook({ drop_pending_updates: false })
+    } catch (err) {
+        console.warn('Webhook o`chirishda ogohlantirish:', err?.message ?? err)
+    }
+
+    await bot.start()
+    console.log('Bot ishga tushdi')
+}
+
+startBot().catch((err) => {
+    console.error('Botni ishga tushirishda xato:', err?.message ?? err)
+    process.exit(1)
+})
