@@ -17,6 +17,17 @@ import {
 
 const bot = new Bot(process.env.BOT_TOKEN)
 
+bot.use(async (ctx, next) => {
+    const fromId = ctx.from?.id ?? 'unknown'
+    const username = ctx.from?.username ? `@${ctx.from.username}` : '-'
+    const text = ctx.message?.text ?? ''
+    const callback = ctx.callbackQuery?.data ?? ''
+    const updateType = text ? 'message' : callback ? 'callback' : 'other'
+
+    console.log(`[update] type=${updateType} user=${fromId} username=${username} text="${text}" cb="${callback}"`)
+    await next()
+})
+
 bot.use(session({
     initial: () => ({
         questionIndex: 0,
