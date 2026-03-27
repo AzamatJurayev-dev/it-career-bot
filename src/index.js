@@ -3,6 +3,10 @@ import { Bot, session } from 'grammy'
 import { handleStart } from './handlers/start.js'
 import { applyAnswer, handleQuiz, startQuizSession } from './handlers/quiz.js'
 import { handleResult } from './handlers/result.js'
+import { handleDaily } from './handlers/daily.js'
+import { handleMotivation } from './handlers/motivation.js'
+import { handlePortfolio } from './handlers/portfolio.js'
+import { handleRoadmap } from './handlers/roadmap.js'
 import { handleReminderOff, handleReminderOn, handleReminderTime } from './handlers/reminder.js'
 import {
     cancelSupportFlow,
@@ -38,6 +42,10 @@ bot.use(session({
 }))
 
 bot.command('start', handleStart)
+bot.command('daily', handleDaily)
+bot.command('motivation', handleMotivation)
+bot.command('portfolio', handlePortfolio)
+bot.command('roadmap', handleRoadmap)
 bot.command('remind', handleReminderOn)
 bot.command('remind_off', handleReminderOff)
 bot.command('support', handleSupport)
@@ -48,6 +56,10 @@ bot.command('help', async (ctx) => {
     await ctx.reply(
         `Buyruqlar:\n` +
         `/start - test va kursni boshlash\n` +
+        `/daily - bugungi plan\n` +
+        `/motivation - qisqa motivatsiya holati\n` +
+        `/portfolio - portfolio tasklar\n` +
+        `/roadmap - 4 haftalik plan\n` +
         `/remind - kundalik eslatmani yoqish\n` +
         `/remind_off - eslatmani o'chirish\n` +
         `/remind_time 19 - eslatma soatini belgilash\n` +
