@@ -1,6 +1,16 @@
 import { supabase } from '../supabase.js'
 import { calcResult } from '../algorithm.js'
 import { createMiniAppLaunchUrl, getUserByTelegramId, trackAnalyticsEvent } from '../services/platform.js'
+import { buildResultActionsKeyboard } from '../keyboards/resultActions.js'
+import {
+    buildResultMessage,
+    buildWeakAreasMessage,
+    getDirectionFallbackLabel,
+    getResultNextActionText,
+    getResultRecommendationText,
+    getRetakeOnboardingMessage,
+    getWeakAreasEmptyMessage
+} from '../messages/result.js'
 
 async function getDirectionLabel(directionKey) {
     const { data } = await supabase
@@ -9,7 +19,20 @@ async function getDirectionLabel(directionKey) {
         .eq('direction', directionKey)
         .maybeSingle()
 
-    return data?.title ?? data?.name ?? directionKey
+    return data?.title ?? data?.name ?? getDirectionFallbackLabel(directionKey)
+}
+
+async function buildDirectionPercentLines(sorted = []) {
+    if (!sorted.length) return []
+
+    const maxScore = sorted[0][1] || 1
+    const topThree = sorted.slice(0, 3)
+
+    return Promise.all(topThree.map(async ([key, score]) => {
+        const label = await getDirectionLabel(key)
+        const percent = Math.max(1, Math.round((score / maxScore) * 100))
+        return `- ${label} — ${percent}%`
+    }))
 }
 
 async function updateUserRecommendation(telegramId, result) {
@@ -51,23 +74,62 @@ async function updateUserRecommendation(telegramId, result) {
     }
 }
 
-function getStrengths(sortedScores = []) {
-    return sortedScores
-        .slice(0, 3)
-        .map(([key, score]) => `- ${key.toUpperCase()}: ${score} ball`)
-        .join('\n')
+async function getStrengths(sortedScores = []) {
+    const topItems = sortedScores.slice(0, 3)
+    const lines = await Promise.all(topItems.map(async ([key, score]) => {
+        const label = await getDirectionLabel(key)
+        return `- ${label}: ${score} ball`
+    }))
+
+    return lines.length
+        ? lines.join('\n')
+        : `- Sizda bir nechta yo'nalishga qiziqish bor. Savollar ko'paygani sayin bu yanada aniq ko'rinadi.`
 }
 
-function getRecommendationText(result) {
-    if (result.confidence >= 40) {
-        return "Javoblaringiz aniq moslik ko'rsatdi."
+async function getWeakAreas(sortedScores = []) {
+    const weaker = sortedScores.slice(-2).reverse()
+    if (!weaker.length) {
+        return `- Hozircha asosiy signal yetarli. Amaliyot davomida yanada aniqroq ko'rinadi.`
     }
 
-    if (result.confidence >= 20) {
-        return "Moslik yaxshi, ikkinchi yo'nalish ham sizga yaqin."
+    const lines = await Promise.all(weaker.map(async ([key]) => {
+        const label = await getDirectionLabel(key)
+        return `- ${label} tomondagi ko'nikmalarni hali ko'proq mashq qilish kerak.`
+    }))
+
+    return lines.join('\n')
+}
+
+function buildResultSessionData(result) {
+    return {
+        key: result.key,
+        secondKey: result.secondKey,
+        confidence: result.confidence,
+        sorted: result.sorted ?? []
+    }
+}
+
+export async function handleWeakAreas(ctx) {
+    await ctx.answerCallbackQuery()
+    const result = ctx.session.lastResult
+    if (!result?.sorted?.length) {
+        await ctx.reply(getWeakAreasEmptyMessage())
+        return
     }
 
-    return "Sizga bir nechta yo'nalish yaqin chiqdi. Kursni boshlab, amalda sinab ko'ring."
+    const weakAreas = await getWeakAreas(result.sorted)
+    await ctx.reply(buildWeakAreasMessage(weakAreas), {
+        parse_mode: 'Markdown'
+    })
+}
+
+export async function handleRetakeOnboarding(ctx) {
+    await ctx.answerCallbackQuery()
+    ctx.session.questionIndex = 0
+    ctx.session.scores = {}
+    ctx.session.questions = []
+    ctx.session.lastResult = null
+    await ctx.reply(getRetakeOnboardingMessage())
 }
 
 export async function handleResult(ctx) {
@@ -95,32 +157,28 @@ export async function handleResult(ctx) {
 
     const directionLabel = await getDirectionLabel(result.key)
     const secondDirectionLabel = result.secondKey ? await getDirectionLabel(result.secondKey) : null
-    const strengths = getStrengths(result.sorted)
-    const recommendationText = getRecommendationText(result)
+    const strengths = await getStrengths(result.sorted)
+    const weakAreas = await getWeakAreas(result.sorted)
+    const recommendationText = getResultRecommendationText(result)
+    const topMatches = await buildDirectionPercentLines(result.sorted)
+    const nextActionText = getResultNextActionText(result.key)
     const miniAppUrl = await createMiniAppLaunchUrl(user, 'career')
 
+    session.lastResult = buildResultSessionData(result)
+
     await ctx.reply(
-        `Natija tayyor.\n\n` +
-        `Sizga eng mos yo'nalish:\n` +
-        `*${directionLabel}*\n\n` +
-        `${secondDirectionLabel ? `Yaqin ikkinchi yo'nalish: *${secondDirectionLabel}*\n\n` : ''}` +
-        `${recommendationText}\n\n` +
-        `Kuchli mosliklar:\n${strengths}\n\n` +
-        `Mini-app ichida endi siz uchun:\n` +
-        `- shaxsiy learning path\n` +
-        `- analytics va weekly report\n` +
-        `- interview va mini-project tavsiyalari\n\n` +
-        `Kundalik eslatma uchun: /remind`,
+        buildResultMessage({
+            directionLabel,
+            secondDirectionLabel,
+            recommendationText,
+            topMatches,
+            strengths,
+            weakAreas,
+            nextActionText
+        }),
         {
             parse_mode: 'Markdown',
-            reply_markup: {
-                inline_keyboard: [[
-                    {
-                        text: 'Shaxsiy panelni ochish',
-                        web_app: { url: miniAppUrl }
-                    }
-                ]]
-            }
+            reply_markup: buildResultActionsKeyboard(miniAppUrl)
         }
     )
 

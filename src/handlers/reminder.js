@@ -1,4 +1,9 @@
-﻿import { supabase } from '../supabase.js'
+import { supabase } from '../supabase.js'
+import {
+    getProfileMissingMessage,
+    getProfileReloadMessage,
+    getReminderTimeFormatMessage
+} from '../messages/common.js'
 
 async function ensureUser(telegramId, fullName) {
     const { data } = await supabase
@@ -29,7 +34,7 @@ export async function handleReminderOn(ctx) {
     const userId = await ensureUser(telegramId, fullName)
 
     if (!userId) {
-        await ctx.reply("Profilni topib bo'lmadi. /start ni qayta bosing.")
+        await ctx.reply(getProfileReloadMessage())
         return
     }
 
@@ -42,7 +47,7 @@ export async function handleReminderOn(ctx) {
     await ctx.reply(
         `Eslatma yoqildi.\n` +
         `Har kuni soat 20:00 da dars eslatmasi yuboriladi.\n` +
-        `Soatni o'zgartirish: /remind_time 19`
+        `Vaqtni o'zgartirish uchun: /remind_time 19`
     )
 }
 
@@ -55,13 +60,13 @@ export async function handleReminderOff(ctx) {
         .maybeSingle()
 
     if (!user?.id) {
-        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        await ctx.reply(getProfileMissingMessage())
         return
     }
 
     await upsertReminderPreference(user.id, { enabled: false })
 
-    await ctx.reply("Eslatma o'chirildi. Qayta yoqish: /remind")
+    await ctx.reply("Eslatma o'chirildi. Qayta yoqish uchun: /remind")
 }
 
 export async function handleReminderTime(ctx) {
@@ -73,7 +78,7 @@ export async function handleReminderTime(ctx) {
         .maybeSingle()
 
     if (!user?.id) {
-        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        await ctx.reply(getProfileMissingMessage())
         return
     }
 
@@ -81,7 +86,7 @@ export async function handleReminderTime(ctx) {
     const hour = Number.parseInt(raw, 10)
 
     if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
-        await ctx.reply("To'g'ri format: /remind_time 0..23 (masalan: /remind_time 19)")
+        await ctx.reply(getReminderTimeFormatMessage())
         return
     }
 
@@ -91,5 +96,5 @@ export async function handleReminderTime(ctx) {
         timezone: 'Asia/Tashkent'
     })
 
-    await ctx.reply(`Yangi eslatma vaqti saqlandi: har kuni ${String(hour).padStart(2, '0')}:00`)
+    await ctx.reply(`Yangi eslatma vaqti saqlandi. Har kuni ${String(hour).padStart(2, '0')}:00 da xabar yuboriladi.`)
 }

@@ -1,8 +1,15 @@
 ﻿import 'dotenv/config'
 import { Bot, session } from 'grammy'
-import { handleStart } from './handlers/start.js'
+import {
+    handleDemoResult,
+    handleHowItWorks,
+    handleOnboardingIntro,
+    handleStart,
+    handleStartMenuCallback,
+    handleWhatYouGet
+} from './handlers/start.js'
 import { applyAnswer, handleQuiz, startQuizSession } from './handlers/quiz.js'
-import { handleResult } from './handlers/result.js'
+import { handleResult, handleRetakeOnboarding, handleWeakAreas } from './handlers/result.js'
 import { handleDaily } from './handlers/daily.js'
 import { handleAdmin } from './handlers/admin.js'
 import { handleMotivation } from './handlers/motivation.js'
@@ -38,6 +45,7 @@ bot.use(session({
         questionIndex: 0,
         scores: {},
         questions: [],
+        lastResult: null,
         awaitingSupportMessage: false
     })
 }))
@@ -56,23 +64,24 @@ bot.hears(/^\/remind_time\s+(\d{1,2})$/, handleReminderTime)
 
 bot.command('help', async (ctx) => {
     await ctx.reply(
-        `Buyruqlar:\n` +
-        `/start - test va kursni boshlash\n` +
-        `/daily - bugungi plan\n` +
-        `/admin - admin panel (faqat admin)\n` +
+        `Yordam bo'limi:\n\n` +
+        `/start - onboarding va yo'nalish tavsiyasini boshlash\n` +
+        `/daily - bugungi qisqa reja\n` +
+        `/roadmap - 4 haftalik yo'l xaritasi\n` +
         `/motivation - qisqa motivatsiya holati\n` +
-        `/portfolio - portfolio tasklar\n` +
-        `/roadmap - 4 haftalik plan\n` +
+        `/portfolio - portfolio vazifalari\n` +
+        `/support - yordam markazi\n` +
         `/remind - kundalik eslatmani yoqish\n` +
         `/remind_off - eslatmani o'chirish\n` +
-        `/remind_time 19 - eslatma soatini belgilash\n` +
-        `/support - yordam markazi\n` +
-        `/cancel - support yuborishni bekor qilish\n` +
-        `/help - yordam`
+        `/remind_time 19 - eslatma vaqtini belgilash\n` +
+        `/cancel - joriy yuborishni bekor qilish\n` +
+        `/help - shu yordam oynasi\n\n` +
+        `Administratorlar uchun:\n` +
+        `/admin - admin panel`
     )
 })
 
-bot.callbackQuery('start_quiz', async (ctx) => {
+async function beginOnboarding(ctx) {
     await ctx.answerCallbackQuery()
 
     try {
@@ -82,7 +91,15 @@ bot.callbackQuery('start_quiz', async (ctx) => {
         await ctx.reply("Savollarni yuklab bo'lmadi. Keyinroq qayta urinib ko'ring.")
         console.error(err)
     }
-})
+}
+
+bot.callbackQuery('start_menu', handleStartMenuCallback)
+bot.callbackQuery('start_how_it_works', handleHowItWorks)
+bot.callbackQuery('start_what_you_get', handleWhatYouGet)
+bot.callbackQuery('start_demo_result', handleDemoResult)
+bot.callbackQuery('start_onboarding', handleOnboardingIntro)
+bot.callbackQuery('start_onboarding_now', beginOnboarding)
+bot.callbackQuery('start_quiz', beginOnboarding)
 
 bot.callbackQuery(/^answer_(\d+)$/, async (ctx) => {
     await ctx.answerCallbackQuery()
@@ -95,6 +112,27 @@ bot.callbackQuery(/^answer_(\d+)$/, async (ctx) => {
         await handleResult(ctx)
     } else {
         await handleQuiz(ctx)
+    }
+})
+
+bot.callbackQuery('result_roadmap', async (ctx) => {
+    await ctx.answerCallbackQuery()
+    await handleRoadmap(ctx)
+})
+bot.callbackQuery('result_daily_plan', async (ctx) => {
+    await ctx.answerCallbackQuery()
+    await handleDaily(ctx)
+})
+bot.callbackQuery('result_weak_areas', handleWeakAreas)
+bot.callbackQuery('result_retake', async (ctx) => {
+    await handleRetakeOnboarding(ctx)
+
+    try {
+        await startQuizSession(ctx.session)
+        await handleQuiz(ctx)
+    } catch (err) {
+        await ctx.reply("Savollarni yuklab bo'lmadi. Keyinroq qayta urinib ko'ring.")
+        console.error(err)
     }
 })
 

@@ -1,4 +1,6 @@
-﻿import { loadOnboardingQuestions } from '../data/onboarding.js'
+import { loadOnboardingQuestions } from '../data/onboarding.js'
+import { getQuestionIntro, getQuestionReassurance } from '../messages/onboarding.js'
+import { buildProgressBar } from '../utils/progress.js'
 
 function getSessionQuestions(session) {
     return Array.isArray(session.questions) ? session.questions : []
@@ -22,25 +24,19 @@ export async function handleQuiz(ctx) {
         return
     }
 
-    const doneCount = index
     const total = questions.length
-    const percent = Math.round((doneCount / total) * 100)
-    const left = Math.max(total - doneCount, 0)
-    const blocks = 10
-    const filled = Math.round((percent / 100) * blocks)
-    const bar = `${'#'.repeat(filled)}${'-'.repeat(blocks - filled)}`
-    const encouragement =
-        percent >= 80
-            ? "Zo'r, yakuniga juda yaqin qoldingiz."
-            : percent >= 50
-                ? "Ajoyib, yarmidan o'tdingiz."
-                : 'Boshlanishi yaxshi, davom etamiz.'
+    const currentStep = index + 1
+    const left = Math.max(total - currentStep, 0)
+    const { percent, bar } = buildProgressBar(currentStep, total)
+    const intro = getQuestionIntro(index, total)
+    const reassurance = getQuestionReassurance(index)
 
     await ctx.reply(
-        `Savol ${index + 1}/${questions.length}\n` +
+        `Savol ${currentStep}/${total}\n` +
         `${bar} ${percent}%\n` +
-        `Qolgan taxminiy vaqt: ~${Math.max(left * 20, 20)} soniya\n\n` +
-        `${encouragement}\n\n` +
+        `Taxminiy qolgan vaqt: ~${Math.max(left * 20, 20)} soniya\n\n` +
+        `${intro}\n` +
+        `${reassurance ? `${reassurance}\n\n` : '\n'}` +
         `${q.text}`,
         {
             reply_markup: {

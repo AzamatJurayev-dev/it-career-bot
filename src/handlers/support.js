@@ -1,13 +1,14 @@
 import { createMiniAppLaunchUrl, createSupportTicket, getUserByTelegramId, trackAnalyticsEvent, upsertTelegramUser } from '../services/platform.js'
+import { buttonLabels } from '../messages/labels.js'
 
 function getSupportKeyboard(supportUrl = '') {
     return {
         inline_keyboard: [
-            [{ text: 'FAQ', callback_data: 'support_faq' }],
-            [{ text: 'Mentor bilan bog\'lanish', callback_data: 'support_mentor' }],
-            [{ text: 'Hamjamiyatga qo\'shilish', callback_data: 'support_community' }],
-            [{ text: 'Savol yuborish', callback_data: 'support_send_question' }],
-            [{ text: 'Ticketlarim', web_app: { url: supportUrl } }]
+            [{ text: buttonLabels.supportFaq, callback_data: 'support_faq' }],
+            [{ text: buttonLabels.supportMentor, callback_data: 'support_mentor' }],
+            [{ text: buttonLabels.supportCommunity, callback_data: 'support_community' }],
+            [{ text: buttonLabels.supportSendQuestion, callback_data: 'support_send_question' }],
+            [{ text: buttonLabels.supportTickets, web_app: { url: supportUrl } }]
         ]
     }
 }
@@ -27,11 +28,11 @@ export async function handleSupport(ctx) {
     }
 
     await ctx.reply(
-        `Yordam markazi:\n` +
+        `Yordam markazi:\n\n` +
         `- O'qish jarayoni bo'yicha savollar\n` +
         `- Mentor bilan bog'lanish\n` +
         `- Hamjamiyatga ulanish\n` +
-        `- Ticket orqali admin/mentor javobi`,
+        `- Murojaat yuborib javob olish`,
         { reply_markup: getSupportKeyboard(supportUrl) }
     )
 }
@@ -44,12 +45,12 @@ export async function handleSupportMenu(ctx) {
 export async function handleSupportFaq(ctx) {
     await ctx.answerCallbackQuery()
     await ctx.reply(
-        `Tez-tez beriladigan savollar:\n` +
-        `1) Kurslar bepulmi? - Ha, bepul.\n` +
-        `2) Qanday boshlayman? - /start -> onboarding -> mini-app.\n` +
-        `3) Darslar ketma-ketmi? - Ha, oldingi dars tugasa keyingisi ochiladi.\n` +
-        `4) Eslatma yoqish: /remind\n` +
-        `5) Ticket holatini mini-app Support bo'limidan ko'rishingiz mumkin.`
+        `Ko'p so'raladigan savollar:\n\n` +
+        `1. Kurslar bepulmi?\nHa, kurslar bepul.\n\n` +
+        `2. Qanday boshlayman?\n/start -> onboarding -> mini-app.\n\n` +
+        `3. Darslar ketma-ket ochiladimi?\nHa, odatda oldingi dars tugagach keyingisi ochiladi.\n\n` +
+        `4. Eslatmani qanday yoqaman?\n/remind buyrug'i orqali.\n\n` +
+        `5. Murojaatim holatini qayerdan ko'raman?\nMini-app ichidagi Yordam bo'limidan.`
     )
 }
 
@@ -60,7 +61,7 @@ export async function handleSupportMentor(ctx) {
     if (!mentorUsername) {
         await ctx.reply(
             `Mentor aloqasi hozircha sozlanmagan.\n` +
-            `Admin: SUPPORT_MENTOR_USERNAME ni .env ga qo'shing.`
+            `Administrator SUPPORT_MENTOR_USERNAME qiymatini sozlashi kerak.`
         )
         return
     }
@@ -76,7 +77,7 @@ export async function handleSupportCommunity(ctx) {
     if (!communityUrl) {
         await ctx.reply(
             `Hamjamiyat havolasi hozircha sozlanmagan.\n` +
-            `Admin: SUPPORT_COMMUNITY_URL ni .env ga qo'shing.`
+            `Administrator SUPPORT_COMMUNITY_URL qiymatini sozlashi kerak.`
         )
         return
     }
@@ -111,7 +112,7 @@ export async function handleSupportText(ctx) {
     const ticket = await createSupportTicket({
         user,
         telegramId: ctx.from?.id,
-        subject: 'Bot support request',
+        subject: 'Bot orqali yuborilgan savol',
         message,
         source: 'bot',
         category: 'general'
@@ -130,7 +131,7 @@ export async function handleSupportText(ctx) {
         })
     }
 
-    const fullName = [ctx.from?.first_name, ctx.from?.last_name].filter(Boolean).join(' ') || 'No name'
+    const fullName = [ctx.from?.first_name, ctx.from?.last_name].filter(Boolean).join(' ') || 'Nomsiz foydalanuvchi'
     const username = ctx.from?.username ? `@${ctx.from.username}` : '-'
     const text =
         `Yangi support savol:\n` +
@@ -150,7 +151,7 @@ export async function handleSupportText(ctx) {
 
     await ctx.reply(
         ticket?.id
-            ? `Savolingiz ticketga yozildi.\nTicket ID: ${ticket.id}\nHolatini mini-app Support bo'limidan kuzatishingiz mumkin.`
+            ? `Savolingiz murojaat sifatida saqlandi.\nMurojaat ID: ${ticket.id}\nHolatini mini-app ichidagi Yordam bo'limidan kuzatishingiz mumkin.`
             : `Savolingiz qabul qilindi, tez orada javob beramiz.`
     )
 
@@ -159,10 +160,10 @@ export async function handleSupportText(ctx) {
 
 export async function cancelSupportFlow(ctx) {
     if (!ctx.session.awaitingSupportMessage) {
-        await ctx.reply("Faol support yuborish jarayoni yo'q.")
+        await ctx.reply("Hozir faol murojaat yuborish jarayoni yo'q.")
         return
     }
 
     ctx.session.awaitingSupportMessage = false
-    await ctx.reply('Support yuborish bekor qilindi.')
+    await ctx.reply('Murojaat yuborish bekor qilindi.')
 }

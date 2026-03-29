@@ -1,5 +1,12 @@
 import { supabase } from '../supabase.js'
 import { getRoadmapLines } from '../services/roadmap.js'
+import {
+    formatBulletSection,
+    getDirectionMissingMessage,
+    getFailedToLoadMessage,
+    getMiniAppOpenLabel,
+    getProfileMissingMessage
+} from '../messages/common.js'
 
 function buildMiniAppUrl() {
     const base = process.env.MINI_APP_URL ?? 'https://example.com'
@@ -16,27 +23,27 @@ export async function handleRoadmap(ctx) {
         .maybeSingle()
 
     if (error) {
-        await ctx.reply(`Roadmapni olishda xato: ${error.message}`)
+        await ctx.reply(getFailedToLoadMessage("Yo'l xaritasini", error.message))
         return
     }
 
     if (!user) {
-        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        await ctx.reply(getProfileMissingMessage())
         return
     }
 
     if (!user.recommended_direction) {
-        await ctx.reply("Yo'nalish hali aniqlanmagan. Avval testni yakunlang: /start")
+        await ctx.reply(getDirectionMissingMessage())
         return
     }
 
     const lines = getRoadmapLines(user.recommended_direction)
     await ctx.reply(
-        `Siz uchun 4 haftalik roadmap:\n\n${lines.map((line) => `- ${line}`).join('\n')}`,
+        formatBulletSection("Siz uchun 4 haftalik yo'l xaritasi", lines),
         {
             reply_markup: {
                 inline_keyboard: [[
-                    { text: 'Mini-appni ochish', web_app: { url: buildMiniAppUrl() } }
+                    { text: getMiniAppOpenLabel(), web_app: { url: buildMiniAppUrl() } }
                 ]]
             }
         }

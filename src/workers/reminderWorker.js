@@ -1,6 +1,7 @@
-﻿import 'dotenv/config'
+import 'dotenv/config'
 import { Bot } from 'grammy'
 import { supabase } from '../supabase.js'
+import { buttonLabels } from '../messages/labels.js'
 
 const bot = new Bot(process.env.BOT_TOKEN)
 const CHECK_INTERVAL_MS = Number.parseInt(process.env.REMINDER_CHECK_INTERVAL_MS ?? '60000', 10)
@@ -74,7 +75,7 @@ async function sendReminder(preference, miniAppUrl) {
         reply_markup: {
             inline_keyboard: [[
                 {
-                    text: 'Darsni davom ettirish',
+                    text: buttonLabels.reminderContinueLesson,
                     web_app: { url: miniAppUrl }
                 }
             ]]

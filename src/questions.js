@@ -92,9 +92,9 @@
 ]
 
 export const directions = {
-    frontend: 'Frontend Developer',
-    uiux: 'UI/UX Designer',
-    qa: 'QA Engineer',
-    smm: 'SMM Specialist',
-    data: 'Data Entry Specialist'
+    frontend: 'Frontend dasturlash',
+    uiux: 'UI/UX dizayn',
+    qa: 'QA va testlash',
+    smm: 'SMM va kontent',
+    data: 'Data analytics'
 }

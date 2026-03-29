@@ -1,15 +1,16 @@
 import { buildDailyPlan } from '../services/dailyPlan.js'
+import { getDirectionMissingMessage, getMiniAppContinueLabel, getProfileMissingMessage } from '../messages/common.js'
 
 export async function handleDaily(ctx) {
     const plan = await buildDailyPlan(ctx.from.id)
 
     if (plan.kind === 'missing-user') {
-        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        await ctx.reply(getProfileMissingMessage())
         return
     }
 
     if (plan.kind === 'missing-direction') {
-        await ctx.reply("Siz uchun yo'nalish hali aniqlanmagan. Avval testni tugating: /start")
+        await ctx.reply(getDirectionMissingMessage())
         return
     }
 
@@ -18,28 +19,28 @@ export async function handleDaily(ctx) {
         : 0
 
     const lessonLine = plan.nextLesson
-        ? `1) Keyingi dars: ${plan.nextLesson.title}`
-        : '1) Hozircha barcha ochiq darslar tugatilgan'
+        ? `1. Keyingi dars: ${plan.nextLesson.title}`
+        : '1. Hozircha barcha ochiq darslar yakunlangan'
 
     const quizLine = plan.nextLesson
-        ? `2) Shu dars testini ishlang va XP oling`
-        : '2) Yangi dars qo‘shilganda test shu yerda chiqadi'
+        ? `2. Shu dars bo'yicha testni ishlab, XP oling`
+        : "2. Yangi dars ochilganda test ham shu yerda ko'rinadi"
 
     const streakLine = plan.activeToday
-        ? '3) Bugungi streak allaqachon saqlandi'
-        : '3) Bugun kamida 1 ta dars yoki test tugating'
+        ? '3. Bugungi ketma-ketlik allaqachon saqlandi'
+        : '3. Bugun kamida 1 ta dars yoki testni yakunlang'
 
     await ctx.reply(
-        `Bugungi plan:\n\n` +
+        `Bugungi reja:\n\n` +
         `Yo'nalish: ${plan.directionLabel}\n` +
-        `Progress: ${plan.completedLessons}/${plan.totalLessons} (${percent}%)\n\n` +
+        `O'zlashtirish: ${plan.completedLessons}/${plan.totalLessons} (${percent}%)\n\n` +
         `${lessonLine}\n` +
         `${quizLine}\n` +
         `${streakLine}`,
         {
             reply_markup: {
                 inline_keyboard: [[
-                    { text: 'Mini-appda davom etish', web_app: { url: plan.miniAppUrl } }
+                    { text: getMiniAppContinueLabel(), web_app: { url: plan.miniAppUrl } }
                 ]]
             }
         }

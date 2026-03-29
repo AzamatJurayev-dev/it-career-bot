@@ -1,10 +1,21 @@
-import { createMiniAppLaunchUrl, trackAnalyticsEvent, upsertTelegramUser } from '../services/platform.js'
+import { trackAnalyticsEvent, upsertTelegramUser } from '../services/platform.js'
+import { buildIntroBackKeyboard, buildOnboardingReadyKeyboard, buildStartMenuKeyboard } from '../keyboards/startMenu.js'
+import {
+    getDemoResultMessage,
+    getHowItWorksMessages,
+    getOnboardingReadyMessage,
+    getOnboardingTransitionMessages,
+    getStartReadyMessage,
+    getWelcomeDetailsMessage,
+    getWelcomeMessage,
+    getWhatYouGetClosingMessage,
+    getWhatYouGetMessages
+} from '../messages/welcome.js'
 
 export async function handleStart(ctx) {
     const user = await upsertTelegramUser(ctx)
     const telegramId = ctx.from.id
     const fullName = user?.full_name ?? ctx.from.first_name + (ctx.from.last_name ? ` ${ctx.from.last_name}` : '')
-    const miniAppUrl = await createMiniAppLaunchUrl(user, '')
 
     if (user?.id) {
         await trackAnalyticsEvent({
@@ -19,22 +30,50 @@ export async function handleStart(ctx) {
         })
     }
 
-    await ctx.reply(
-        `Assalomu alaykum, ${fullName}.\n\n` +
-        `Siz uchun eng mos IT yo'nalishni aniqlab beraman.\n\n` +
-        `Jarayon:\n` +
-        `1) 12 ta qisqa savol (4-5 daqiqa)\n` +
-        `2) Mos yo'nalish + ikkilamchi tavsiya\n` +
-        `3) Shaxsiy kurs, level, analytics va karyera paneli\n\n` +
-        `Boshlashga tayyormisiz?`,
-        {
-            reply_markup: {
-                inline_keyboard: [
-                    [{ text: 'Testni boshlash', callback_data: 'start_quiz' }],
-                    [{ text: 'Mini-appni ochish', web_app: { url: miniAppUrl } }],
-                    [{ text: 'Yordam va mentor', callback_data: 'support_menu' }]
-                ]
-            }
-        }
-    )
+    await sendStartMenu(ctx, { fullName })
+}
+
+export async function sendStartMenu(ctx, { fullName } = {}) {
+    const name = fullName ?? ctx.from?.first_name ?? 'do`st'
+    await ctx.reply(getWelcomeMessage(name), {
+        reply_markup: buildStartMenuKeyboard()
+    })
+    await ctx.reply(getWelcomeDetailsMessage())
+}
+
+export async function handleStartMenuCallback(ctx) {
+    await ctx.answerCallbackQuery()
+    await sendStartMenu(ctx)
+}
+
+export async function handleHowItWorks(ctx) {
+    await ctx.answerCallbackQuery()
+    for (const message of getHowItWorksMessages()) {
+        await ctx.reply(message)
+    }
+    await ctx.reply(getStartReadyMessage(), { reply_markup: buildIntroBackKeyboard() })
+}
+
+export async function handleWhatYouGet(ctx) {
+    await ctx.answerCallbackQuery()
+    for (const message of getWhatYouGetMessages()) {
+        await ctx.reply(message)
+    }
+    await ctx.reply(getWhatYouGetClosingMessage(), { reply_markup: buildIntroBackKeyboard() })
+}
+
+export async function handleDemoResult(ctx) {
+    await ctx.answerCallbackQuery()
+    await ctx.reply(getDemoResultMessage(), {
+        parse_mode: 'Markdown',
+        reply_markup: buildIntroBackKeyboard()
+    })
+}
+
+export async function handleOnboardingIntro(ctx) {
+    await ctx.answerCallbackQuery()
+    for (const message of getOnboardingTransitionMessages()) {
+        await ctx.reply(message)
+    }
+    await ctx.reply(getOnboardingReadyMessage(), { reply_markup: buildOnboardingReadyKeyboard() })
 }

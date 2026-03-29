@@ -1,5 +1,12 @@
 import { supabase } from '../supabase.js'
 import { getPortfolioLines } from '../services/portfolio.js'
+import {
+    formatBulletSection,
+    getDirectionMissingMessage,
+    getFailedToLoadMessage,
+    getMiniAppOpenLabel,
+    getProfileMissingMessage
+} from '../messages/common.js'
 
 function buildMiniAppUrl() {
     const base = process.env.MINI_APP_URL ?? 'https://example.com'
@@ -16,27 +23,27 @@ export async function handlePortfolio(ctx) {
         .maybeSingle()
 
     if (error) {
-        await ctx.reply(`Portfolio tasklarni olishda xato: ${error.message}`)
+        await ctx.reply(getFailedToLoadMessage('Portfolio vazifalarini', error.message))
         return
     }
 
     if (!user) {
-        await ctx.reply("Profil topilmadi. Avval /start ni bosing.")
+        await ctx.reply(getProfileMissingMessage())
         return
     }
 
     if (!user.recommended_direction) {
-        await ctx.reply("Yo'nalish hali aniqlanmagan. Avval testni tugating: /start")
+        await ctx.reply(getDirectionMissingMessage())
         return
     }
 
     const lines = getPortfolioLines(user.recommended_direction)
     await ctx.reply(
-        `Portfolio uchun tavsiya qilinadigan ishlar:\n\n${lines.map((line) => `- ${line}`).join('\n')}`,
+        formatBulletSection('Portfolio uchun tavsiya etiladigan ishlar', lines),
         {
             reply_markup: {
                 inline_keyboard: [[
-                    { text: 'Mini-appni ochish', web_app: { url: buildMiniAppUrl() } }
+                    { text: getMiniAppOpenLabel(), web_app: { url: buildMiniAppUrl() } }
                 ]]
             }
         }
