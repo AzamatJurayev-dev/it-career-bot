@@ -1,22 +1,38 @@
-﻿function getSupportKeyboard() {
+import { createMiniAppLaunchUrl, createSupportTicket, getUserByTelegramId, trackAnalyticsEvent, upsertTelegramUser } from '../services/platform.js'
+
+function getSupportKeyboard(supportUrl = '') {
     return {
         inline_keyboard: [
             [{ text: 'FAQ', callback_data: 'support_faq' }],
             [{ text: 'Mentor bilan bog\'lanish', callback_data: 'support_mentor' }],
             [{ text: 'Hamjamiyatga qo\'shilish', callback_data: 'support_community' }],
-            [{ text: 'Savol yuborish', callback_data: 'support_send_question' }]
+            [{ text: 'Savol yuborish', callback_data: 'support_send_question' }],
+            [{ text: 'Ticketlarim', web_app: { url: supportUrl } }]
         ]
     }
 }
 
 export async function handleSupport(ctx) {
+    const user = await upsertTelegramUser(ctx)
+    const supportUrl = await createMiniAppLaunchUrl(user, 'support')
+
+    if (user?.id) {
+        await trackAnalyticsEvent({
+            userId: user.id,
+            telegramId: ctx.from?.id,
+            courseDirection: user.recommended_direction ?? null,
+            eventType: 'support',
+            eventName: 'support_menu_opened'
+        })
+    }
+
     await ctx.reply(
         `Yordam markazi:\n` +
         `- O'qish jarayoni bo'yicha savollar\n` +
         `- Mentor bilan bog'lanish\n` +
         `- Hamjamiyatga ulanish\n` +
-        `- Admin/mentor uchun savol yuborish`,
-        { reply_markup: getSupportKeyboard() }
+        `- Ticket orqali admin/mentor javobi`,
+        { reply_markup: getSupportKeyboard(supportUrl) }
     )
 }
 
@@ -30,10 +46,10 @@ export async function handleSupportFaq(ctx) {
     await ctx.reply(
         `Tez-tez beriladigan savollar:\n` +
         `1) Kurslar bepulmi? - Ha, bepul.\n` +
-        `2) Qanday boshlayman? - /start -> test -> kurs.\n` +
+        `2) Qanday boshlayman? - /start -> onboarding -> mini-app.\n` +
         `3) Darslar ketma-ketmi? - Ha, oldingi dars tugasa keyingisi ochiladi.\n` +
         `4) Eslatma yoqish: /remind\n` +
-        `5) Eslatma o'chirish: /remind_off`
+        `5) Ticket holatini mini-app Support bo'limidan ko'rishingiz mumkin.`
     )
 }
 
@@ -91,12 +107,27 @@ export async function handleSupportText(ctx) {
 
     ctx.session.awaitingSupportMessage = false
 
-    if (!supportAdminChatId) {
-        await ctx.reply(
-            `Savolingiz qabul qilindi, tez orada javob beramiz.\n` +
-            `Admin: SUPPORT_ADMIN_CHAT_ID sozlanmagani uchun xabar ichki navbatga olindi.`
-        )
-        return true
+    const user = await getUserByTelegramId(ctx.from?.id)
+    const ticket = await createSupportTicket({
+        user,
+        telegramId: ctx.from?.id,
+        subject: 'Bot support request',
+        message,
+        source: 'bot',
+        category: 'general'
+    })
+
+    if (user?.id) {
+        await trackAnalyticsEvent({
+            userId: user.id,
+            telegramId: ctx.from?.id,
+            courseDirection: user.recommended_direction ?? null,
+            eventType: 'support',
+            eventName: 'support_ticket_created',
+            metadata: {
+                ticket_id: ticket?.id ?? null
+            }
+        })
     }
 
     const fullName = [ctx.from?.first_name, ctx.from?.last_name].filter(Boolean).join(' ') || 'No name'
@@ -105,15 +136,23 @@ export async function handleSupportText(ctx) {
         `Yangi support savol:\n` +
         `Foydalanuvchi: ${fullName}\n` +
         `Telegram ID: ${ctx.from?.id}\n` +
-        `Username: ${username}\n\n` +
+        `Username: ${username}\n` +
+        `${ticket?.id ? `Ticket: ${ticket.id}\n` : ''}\n` +
         `${message}`
 
-    try {
-        await ctx.api.sendMessage(supportAdminChatId, text)
-        await ctx.reply("Savolingiz yuborildi. Tez orada javob beramiz.")
-    } catch {
-        await ctx.reply("Savol yuborishda xatolik bo'ldi. Iltimos, keyinroq yana urinib ko'ring.")
+    if (supportAdminChatId) {
+        try {
+            await ctx.api.sendMessage(supportAdminChatId, text)
+        } catch {
+            // Keep DB ticket as the source of truth.
+        }
     }
+
+    await ctx.reply(
+        ticket?.id
+            ? `Savolingiz ticketga yozildi.\nTicket ID: ${ticket.id}\nHolatini mini-app Support bo'limidan kuzatishingiz mumkin.`
+            : `Savolingiz qabul qilindi, tez orada javob beramiz.`
+    )
 
     return true
 }

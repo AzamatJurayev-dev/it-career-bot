@@ -4,6 +4,7 @@ import { handleStart } from './handlers/start.js'
 import { applyAnswer, handleQuiz, startQuizSession } from './handlers/quiz.js'
 import { handleResult } from './handlers/result.js'
 import { handleDaily } from './handlers/daily.js'
+import { handleAdmin } from './handlers/admin.js'
 import { handleMotivation } from './handlers/motivation.js'
 import { handlePortfolio } from './handlers/portfolio.js'
 import { handleRoadmap } from './handlers/roadmap.js'
@@ -43,6 +44,7 @@ bot.use(session({
 
 bot.command('start', handleStart)
 bot.command('daily', handleDaily)
+bot.command('admin', handleAdmin)
 bot.command('motivation', handleMotivation)
 bot.command('portfolio', handlePortfolio)
 bot.command('roadmap', handleRoadmap)
@@ -57,6 +59,7 @@ bot.command('help', async (ctx) => {
         `Buyruqlar:\n` +
         `/start - test va kursni boshlash\n` +
         `/daily - bugungi plan\n` +
+        `/admin - admin panel (faqat admin)\n` +
         `/motivation - qisqa motivatsiya holati\n` +
         `/portfolio - portfolio tasklar\n` +
         `/roadmap - 4 haftalik plan\n` +

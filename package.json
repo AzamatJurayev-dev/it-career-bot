@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "api:start": "node src/api/server.js",
+    "api:dev": "node --watch src/api/server.js",
     "worker:reminders": "node src/workers/reminderWorker.js",
     "worker:reminders:once": "set REMINDER_RUN_ONCE=true&& node src/workers/reminderWorker.js",
     "pm2:start": "pm2 start ecosystem.config.cjs",

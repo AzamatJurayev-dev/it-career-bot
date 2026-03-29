@@ -1,14 +1,8 @@
 import { supabase } from '../supabase.js'
+import { createMiniAppLaunchUrl } from './platform.js'
 
 function getTodayIso() {
     return new Date().toISOString().slice(0, 10)
-}
-
-function getMiniAppUrl() {
-    const base = process.env.MINI_APP_URL ?? 'https://example.com'
-    const version = process.env.MINI_APP_VERSION ?? Date.now().toString()
-    const separator = base.includes('?') ? '&' : '?'
-    return `${base}${separator}v=${encodeURIComponent(version)}`
 }
 
 export async function buildDailyPlan(telegramId) {
@@ -21,6 +15,8 @@ export async function buildDailyPlan(telegramId) {
     if (userError) throw userError
     if (!user) return { kind: 'missing-user' }
     if (!user.recommended_direction) return { kind: 'missing-direction' }
+
+    const miniAppUrl = await createMiniAppLaunchUrl(user, '')
 
     const { data: course, error: courseError } = await supabase
         .from('courses')
@@ -37,7 +33,7 @@ export async function buildDailyPlan(telegramId) {
             completedLessons: 0,
             nextLesson: null,
             activeToday: user.last_active_date === getTodayIso(),
-            miniAppUrl: getMiniAppUrl()
+            miniAppUrl
         }
     }
 
@@ -71,6 +67,6 @@ export async function buildDailyPlan(telegramId) {
         completedLessons: completedLessonIds.length,
         nextLesson,
         activeToday: user.last_active_date === getTodayIso(),
-        miniAppUrl: getMiniAppUrl()
+        miniAppUrl
     }
 }
